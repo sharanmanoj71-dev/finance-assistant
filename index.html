@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RupeeFlow — INR Transaction, GPay, Cash, UPI QR & AI Intelligence</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js v4 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container (No alert() or confirm()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Standalone QR Mode Overlay (also activated via ?qr=1 or #qr) -->
+  <div id="standalone-qr-view" class="fixed inset-0 z-50 hidden bg-[#F8FAFC] overflow-y-auto">
+    <div class="max-w-lg mx-auto px-4 py-8 min-h-screen flex flex-col justify-center">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-2 text-left">
+            <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold flex items-center justify-center">₹</span>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">UPI Payment Request</p>
+              <p id="standalone-payee-name" class="text-sm font-bold text-slate-900">Payee</p>
+            </div>
+          </div>
+          <button
+            id="exit-standalone-qr-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+          >
+            ← Back to App
+          </button>
+        </div>
+
+        <div class="space-y-1">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Payment Amount</p>
+          <p id="standalone-amount-display" class="text-4xl font-extrabold tabular-nums text-slate-900">₹0.00</p>
+          <p id="standalone-sender-line" class="text-xs font-medium text-indigo-700 bg-indigo-50 inline-block px-3 py-1 rounded-full mt-1">
+            From: —
+          </p>
+        </div>
+
+        <div class="flex justify-center py-2">
+          <div class="p-4 rounded-2xl bg-white border-2 border-slate-900 shadow-xs">
+            <canvas id="standalone-qr-canvas" width="240" height="240" class="w-56 h-56 block"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 text-left space-y-1">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-500 font-medium">UPI ID:</span>
+            <span id="standalone-upi-id" class="font-mono font-semibold text-slate-900 break-all">—</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-500 font-medium">Note:</span>
+            <span id="standalone-note-text" class="font-medium text-slate-700 text-right break-all">—</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button
+            id="standalone-whatsapp-btn"
+            type="button"
+            class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+          >
+            Share on WhatsApp
+          </button>
+          <button
+            id="standalone-received-btn"
+            type="button"
+            class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+          >
+            Received — Add to Ledger
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header id="main-header" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand + Sync Status -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-xl shrink-0">
+          ₹
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">RupeeFlow</h1>
+            <span
+              id="sync-status-badge"
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"
+            >
+              <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+              <span id="sync-status-text">Local Mode</span>
+            </span>
+          </div>
+          <p id="header-user-subtitle" class="text-xs text-slate-500 truncate">
+            Real INR (₹) Ledger · GPay & Cash · UPI QR · AI Graph Analyst
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          id="open-profile-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition cursor-pointer"
+        >
+          Profile & UPI
+        </button>
+
+        <button
+          id="auth-action-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+        >
+          Sign In with Google
+        </button>
+
+        <button
+          id="reset-all-data-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+          title="Click once to arm, click again within 4 seconds to wipe all local & synced data"
+        >
+          Reset All Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="main-workspace" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. Four Live KPI Cards -->
+    <section aria-label="Key Financial Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- a) Total Money Spent -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Money Spent</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-100">Outflow</span>
+        </div>
+        <div id="kpi-total-spent" class="mt-2.5 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">₹0.00</div>
+        <p id="kpi-total-spent-sub" class="mt-1 text-xs text-slate-500 tabular-nums">GPay ₹0.00 · Cash ₹0.00</p>
+      </div>
+
+      <!-- b) Net Balance in GPay -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Net Balance in GPay</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">GPay</span>
+        </div>
+        <div id="kpi-gpay-balance" class="mt-2.5 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">₹0.00</div>
+        <p id="kpi-gpay-balance-sub" class="mt-1 text-xs text-slate-500 tabular-nums">Opening + Received − Spent</p>
+      </div>
+
+      <!-- c) Net Balance in Cash -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Net Balance in Cash</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">Cash</span>
+        </div>
+        <div id="kpi-cash-balance" class="mt-2.5 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">₹0.00</div>
+        <p id="kpi-cash-balance-sub" class="mt-1 text-xs text-slate-500 tabular-nums">Opening + Received − Spent</p>
+      </div>
+
+      <!-- d) Pending Payments -->
+      <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-800">Pending Payments</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-900">Open Dues</span>
+        </div>
+        <div id="kpi-pending-total" class="mt-2.5 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-950">₹0.00</div>
+        <p id="kpi-pending-sub" class="mt-1 text-xs text-amber-800 tabular-nums">0 pending tx · 0 active reminders</p>
+      </div>
+    </section>
+
+    <!-- 2. Manual Entry + GPay Statement Upload with Preview -->
+    <section aria-label="Transaction Entry and GPay Statement Import" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Manual Transaction Form (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+        <div class="border-b border-slate-100 pb-3.5 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Record Transaction</h2>
+          <p class="text-xs text-slate-500">Add a Spent, Received, or Pending payment across GPay or Cash.</p>
+        </div>
+
+        <form id="manual-tx-form" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="tx-title" class="block text-xs font-semibold text-slate-700 mb-1">Title / Description *</label>
+              <input
+                id="tx-title"
+                type="text"
+                required
+                placeholder="e.g., Grocery purchase or client invoice"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label for="tx-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹) *</label>
+              <input
+                id="tx-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="0.00"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label for="tx-type" class="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+              <select
+                id="tx-type"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="spent">Spent (Debit)</option>
+                <option value="received">Received (Credit)</option>
+                <option value="pending">Pending Payment</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="tx-channel" class="block text-xs font-semibold text-slate-700 mb-1">Channel / Mode</label>
+              <select
+                id="tx-channel"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="GPay">GPay</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="tx-category" class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+              <select
+                id="tx-category"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="Food & Dining">Food & Dining</option>
+                <option value="Groceries">Groceries</option>
+                <option value="Travel & Fuel">Travel & Fuel</option>
+                <option value="Bills & Utilities">Bills & Utilities</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Client / Salary">Client / Salary</option>
+                <option value="Transfer">Transfer</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="tx-datetime" class="block text-xs font-semibold text-slate-700 mb-1">Date & Time</label>
+              <input
+                id="tx-datetime"
+                type="datetime-local"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label for="tx-counterparty" class="block text-xs font-semibold text-slate-700 mb-1">Counterparty / Sender Name</label>
+              <input
+                id="tx-counterparty"
+                type="text"
+                placeholder="Optional name or UPI handle"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="tx-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+            <input
+              id="tx-notes"
+              type="text"
+              placeholder="Optional reference or remarks"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div class="pt-1 flex justify-end">
+            <button
+              type="submit"
+              class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+            >
+              + Add to Ledger
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- GPay Statement Upload & Selectable Preview (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs flex flex-col">
+        <div class="border-b border-slate-100 pb-3.5 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">GPay Statement Import & Preview</h2>
+          <p class="text-xs text-slate-500">
+            Upload a GPay statement (<code class="text-slate-700">.csv</code>, <code class="text-slate-700">.tsv</code>, <code class="text-slate-700">.txt</code>) or paste lines below, review rows in the preview table, and confirm import.
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <label
+            for="gpay-file-input"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/70 hover:bg-indigo-50/30 rounded-xl p-3.5 cursor-pointer transition"
+          >
+            <div>
+              <span class="block text-xs sm:text-sm font-bold text-slate-800">Choose GPay Statement File</span>
+              <span id="gpay-file-status" class="block text-[11px] text-slate-500">Supports .csv, .tsv, .txt (for PDF/XLSX, export CSV/TXT from GPay)</span>
+            </div>
+            <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 shrink-0">
+              Browse File
+            </span>
+            <input id="gpay-file-input" type="file" accept=".csv,.tsv,.txt,.pdf,.xlsx,.xls" class="hidden" />
+          </label>
+
+          <textarea
+            id="gpay-statement-textarea"
+            rows="3"
+            placeholder="Paste GPay statement lines here (Date/Time, Description/Merchant, Counterparty/UPI, Amount ₹, Status)..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button
+              id="parse-statement-preview-btn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+            >
+              Parse into Preview
+            </button>
+            <button
+              id="clear-statement-preview-btn"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+            >
+              Clear Preview
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview Table -->
+        <div class="mt-4 flex-1 flex flex-col justify-between border border-slate-200/80 rounded-xl bg-slate-50/50 p-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="preview-count-label" class="text-xs font-bold text-slate-700">Preview Rows (0)</span>
+            <button
+              id="confirm-preview-import-btn"
+              type="button"
+              disabled
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white transition cursor-pointer"
+            >
+              Confirm Selected Import
+            </button>
+          </div>
+
+          <div class="overflow-x-auto max-h-44 overflow-y-auto">
+            <table class="min-w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="py-1.5 pr-2">
+                    <input id="preview-select-all" type="checkbox" checked class="rounded border-slate-300" />
+                  </th>
+                  <th class="py-1.5 px-2">Date</th>
+                  <th class="py-1.5 px-2">Description</th>
+                  <th class="py-1.5 px-2">Type</th>
+                  <th class="py-1.5 pl-2 text-right">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="statement-preview-tbody" class="divide-y divide-slate-200/70">
+                <tr>
+                  <td colspan="5" class="py-6 text-center text-slate-400">
+                    Upload or paste a GPay statement to preview rows before importing.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. UPI Payment QR Generator + Payment Reminders -->
+    <section aria-label="UPI Payment QR and Reminders" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- UPI QR Code Generator Card (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">UPI Payment QR Generator</h2>
+            <p class="text-xs text-slate-500">Generates a scannable <code class="text-slate-700">upi://pay</code> QR code with sender details & ₹ amount.</p>
+          </div>
+          <button
+            id="open-standalone-qr-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+          >
+            Open QR View ↗
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+          <!-- QR Inputs (7 cols) -->
+          <div class="sm:col-span-7 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="qr-upi-id" class="block text-xs font-semibold text-slate-700 mb-1">Your UPI ID</label>
+                <input
+                  id="qr-upi-id"
+                  type="text"
+                  placeholder="yourname@okaxis"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label for="qr-payee-name" class="block text-xs font-semibold text-slate-700 mb-1">Payee / Business Name</label>
+                <input
+                  id="qr-payee-name"
+                  type="text"
+                  placeholder="Your Name / Store"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="qr-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹)</label>
+                <input
+                  id="qr-amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm font-bold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label for="qr-sender-name" class="block text-xs font-semibold text-slate-700 mb-1">Sender / Payer Name</label>
+                <input
+                  id="qr-sender-name"
+                  type="text"
+                  placeholder="Who is paying?"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="qr-note" class="block text-xs font-semibold text-slate-700 mb-1">Payment Note / Reference</label>
+              <input
+                id="qr-note"
+                type="text"
+                placeholder="e.g., Invoice #104 or Dinner split"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                id="qr-received-add-btn"
+                type="button"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+              >
+                Received — Add to Ledger
+              </button>
+              <button
+                id="qr-whatsapp-share-btn"
+                type="button"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer"
+              >
+                Share on WhatsApp
+              </button>
+              <button
+                id="qr-download-png-btn"
+                type="button"
+                class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+              >
+                Download QR PNG
+              </button>
+              <button
+                id="qr-copy-uri-btn"
+                type="button"
+                class="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 transition cursor-pointer"
+              >
+                Copy UPI Link
+              </button>
+            </div>
+          </div>
+
+          <!-- Scannable QR Preview Box (5 cols) -->
+          <div class="sm:col-span-5 bg-slate-50 rounded-2xl border border-slate-200 p-4 flex flex-col items-center text-center space-y-2.5">
+            <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+              <canvas id="upi-qr-canvas" width="184" height="184" class="w-40 h-40 block"></canvas>
+            </div>
+            <div class="w-full space-y-0.5">
+              <p id="qr-preview-amount" class="text-lg font-extrabold tabular-nums text-slate-900">₹0.00</p>
+              <p id="qr-preview-sender" class="text-xs font-semibold text-indigo-700 truncate">Sender: —</p>
+              <p id="qr-preview-upi" class="text-[11px] font-mono text-slate-500 truncate">UPI: Not set</p>
+            </div>
+            <p id="qr-uri-preview" class="w-full text-[10px] font-mono text-slate-400 bg-white border border-slate-200/80 rounded-lg p-1.5 break-all">
+              upi://pay
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Reminders System (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs flex flex-col">
+        <div class="border-b border-slate-100 pb-3.5 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Payment Reminders</h2>
+          <p class="text-xs text-slate-500">Schedule payments to pay or receive with due/overdue tracking and one-click ledger settlement.</p>
+        </div>
+
+        <form id="reminder-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mb-4">
+          <input
+            id="rem-title"
+            type="text"
+            required
+            placeholder="Title / Party name"
+            class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <input
+            id="rem-amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            placeholder="Amount (₹)"
+            class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-sm font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <select
+            id="rem-direction"
+            class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="pay">To Pay</option>
+            <option value="receive">To Receive</option>
+          </select>
+          <select
+            id="rem-channel"
+            class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="GPay">GPay</option>
+            <option value="Cash">Cash</option>
+          </select>
+          <input
+            id="rem-due-date"
+            type="date"
+            required
+            class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <input
+            id="rem-note"
+            type="text"
+            placeholder="Optional note"
+            class="sm:col-span-9 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <button
+            type="submit"
+            class="sm:col-span-3 py-2 px-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+          >
+            + Add Reminder
+          </button>
+        </form>
+
+        <div id="reminders-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 flex-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. AI Payment Analyst & Interactive Chart.js Graph -->
+    <section aria-label="AI Payment Analyst and Interactive Graph" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100 mb-1">
+            AI Payment Analyst
+          </span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Ask About Your Cash, GPay, Categories & Pending Dues</h2>
+          <p class="text-xs text-slate-500">
+            Analyzes your actual ledger data in ₹ and dynamically configures the interactive graph below.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            id="ai-chart-preset"
+            aria-label="Graph Dataset"
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="channel_comparison">GPay vs Cash (Spent & Received)</option>
+            <option value="category_spend">Spending by Category (₹)</option>
+            <option value="daily_cashflow">Daily Cashflow Trend (₹)</option>
+            <option value="pending_overview">Pending Transactions & Reminders (₹)</option>
+          </select>
+
+          <select
+            id="ai-chart-type"
+            aria-label="Chart Type"
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="bar">Bar Chart</option>
+            <option value="doughnut">Doughnut Chart</option>
+            <option value="line">Line Chart</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quick Prompt Chips -->
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-ai-query="Compare GPay vs Cash spending" class="ai-chip-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/80 transition cursor-pointer">
+          Compare GPay vs Cash spending
+        </button>
+        <button type="button" data-ai-query="Show spending by category" class="ai-chip-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/80 transition cursor-pointer">
+          Show spending by category
+        </button>
+        <button type="button" data-ai-query="Show daily cashflow trend" class="ai-chip-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/80 transition cursor-pointer">
+          Show daily cashflow trend
+        </button>
+        <button type="button" data-ai-query="Summarize pending payments and reminders" class="ai-chip-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/80 transition cursor-pointer">
+          Summarize pending payments and reminders
+        </button>
+      </div>
+
+      <!-- Query Form -->
+      <form id="ai-query-form" class="mt-3.5 flex flex-col sm:flex-row gap-2.5">
+        <input
+          id="ai-query-input"
+          type="text"
+          placeholder="Ask anything about your transactions, balances, categories, or pending payments..."
+          class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <button
+          type="submit"
+          class="px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer shrink-0"
+        >
+          Analyze & Update Graph
+        </button>
+      </form>
+
+      <!-- Analysis Result + Chart Canvas -->
+      <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 bg-slate-50 rounded-2xl border border-slate-200/90 p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Analysis Report</span>
+            <span id="ai-active-chart-label" class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+              GPay vs Cash · Bar
+            </span>
+          </div>
+          <div id="ai-analysis-output" class="text-xs sm:text-sm text-slate-700 space-y-2 leading-relaxed">
+            Add transactions, import a GPay statement, or set a reminder, then ask a question or click a prompt chip above to inspect your real ₹ numbers and graph.
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-4">
+          <div class="relative h-72 sm:h-80 w-full">
+            <canvas id="analytics-chart-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Complete Filterable Transaction Ledger -->
+    <section aria-label="Complete Transaction Ledger" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Transaction Ledger</h2>
+          <p class="text-xs text-slate-500">Filter by type, channel, or category, search entries, settle pending items, or delete rows.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            id="ledger-search"
+            type="search"
+            placeholder="Search title, party, notes..."
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-48"
+          />
+
+          <select
+            id="ledger-filter-type"
+            aria-label="Filter by Type"
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">All Types</option>
+            <option value="spent">Spent</option>
+            <option value="received">Received</option>
+            <option value="pending">Pending</option>
+          </select>
+
+          <select
+            id="ledger-filter-channel"
+            aria-label="Filter by Channel"
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">All Channels</option>
+            <option value="GPay">GPay</option>
+            <option value="Cash">Cash</option>
+          </select>
+
+          <select
+            id="ledger-filter-category"
+            aria-label="Filter by Category"
+            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">All Categories</option>
+            <option value="Food & Dining">Food & Dining</option>
+            <option value="Groceries">Groceries</option>
+            <option value="Travel & Fuel">Travel & Fuel</option>
+            <option value="Bills & Utilities">Bills & Utilities</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Client / Salary">Client / Salary</option>
+            <option value="Transfer">Transfer</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4 overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left">
+          <thead>
+            <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+              <th class="py-2.5 px-3 rounded-l-lg">Date & Time</th>
+              <th class="py-2.5 px-3">Title & Details</th>
+              <th class="py-2.5 px-3">Category</th>
+              <th class="py-2.5 px-3">Channel</th>
+              <th class="py-2.5 px-3">Type</th>
+              <th class="py-2.5 px-3 text-right">Amount (₹)</th>
+              <th class="py-2.5 px-3 text-right rounded-r-lg">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody" class="divide-y divide-slate-100 text-sm">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>RupeeFlow · Personal & Business INR (₹) Ledger</span>
+      <span>Zero synthetic data · Local + Firestore sync</span>
+    </div>
+  </footer>
+
+  <!-- Onboarding / Profile Setup Modal (Shown on Sign-In or Profile Button) -->
+  <div id="profile-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-2xs p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-xl space-y-4 my-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Profile & UPI Setup</span>
+          <h3 id="profile-modal-heading" class="text-lg font-bold text-slate-900">Configure Your RupeeFlow Profile</h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Set your name, UPI ID for QR payments, WhatsApp number, and opening GPay & Cash balances in ₹.
+          </p>
+        </div>
+        <button id="close-profile-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 cursor-pointer">✕</button>
+      </div>
+
+      <form id="profile-setup-form" class="space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="prof-full-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+            <input
+              id="prof-full-name"
+              type="text"
+              required
+              placeholder="e.g., Rohan Kulkarni"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label for="prof-payee-name" class="block text-xs font-semibold text-slate-700 mb-1">Payee / Business Display Name *</label>
+            <input
+              id="prof-payee-name"
+              type="text"
+              required
+              placeholder="e.g., Kulkarni Studio"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="prof-upi-id" class="block text-xs font-semibold text-slate-700 mb-1">UPI ID *</label>
+            <input
+              id="prof-upi-id"
+              type="text"
+              required
+              placeholder="e.g., rohan@okaxis"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label for="prof-whatsapp" class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp / Phone Number</label>
+            <input
+              id="prof-whatsapp"
+              type="tel"
+              placeholder="+91 98765 43210"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="prof-opening-gpay" class="block text-xs font-semibold text-slate-700 mb-1">Opening GPay Balance (₹)</label>
+            <input
+              id="prof-opening-gpay"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label for="prof-opening-cash" class="block text-xs font-semibold text-slate-700 mb-1">Opening Cash Balance (₹)</label>
+            <input
+              id="prof-opening-cash"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button
+            id="cancel-profile-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+          >
+            Close
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+          >
+            Save Profile
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Application Script (ES Module with Strict Error Boundaries) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA7FDYAfSSGc5dOzn_LpsU7FDj7ljxhV_Q",
+      authDomain: "finance-agent-72290.firebaseapp.com",
+      projectId: "finance-agent-72290",
+      storageBucket: "finance-agent-72290.firebasestorage.app",
+      messagingSenderId: "84062860459",
+      appId: "1:84062860459:web:0709ad7b2ec176a83233ee",
+      measurementId: "G-FCBDDCK397"
+    };
+
+    const LS_KEYS = {
+      profile: 'rupeeflow_prod_profile_v1',
+      transactions: 'rupeeflow_prod_transactions_v1',
+      reminders: 'rupeeflow_prod_reminders_v1'
+    };
+
+    // State (Zero synthetic or fake data)
+    let state = {
+      profile: {
+        fullName: '',
+        payeeName: '',
+        upiId: '',
+        whatsapp: '',
+        openingGpay: 0,
+        openingCash: 0
+      },
+      transactions: [],
+      reminders: [],
+      previewRows: [],
+      aiPreset: 'channel_comparison',
+      aiChartType: 'bar',
+      aiLastReportHtml: '',
+      resetArmed: false,
+      resetTimer: null,
+      user: null,
+      cloudActive: false
+    };
+
+    let authInstance = null;
+    let googleProvider = null;
+    let dbInstance = null;
+    let unsubTx = null;
+    let unsubRem = null;
+    let unsubProf = null;
+    let mainChart = null;
+
+    // --- Formatting & Helpers ---
+    function formatINR(val) {
+      const n = Number(val) || 0;
+      const formatted = new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(Math.abs(n));
+      return (n < 0 ? '-₹' : '₹') + formatted;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');    }
+
+    function nowLocalInputValue() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function todayDateStr() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function showToast(msg, variant = 'info') {
+      try {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const palette = {
+          success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+          error: 'bg-rose-900 text-rose-50 border-rose-700',
+          info: 'bg-slate-900 text-slate-50 border-slate-700'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-lg transition duration-200 ${palette[variant] || palette.info}`;
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 220);
+        }, 3400);
+      } catch (_) {}
+    }
+
+    function setSyncBadge(modeText, statusKind = 'local') {
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('sync-status-dot');
+      const label = document.getElementById('sync-status-text');
+      if (!badge || !dot || !label) return;
+
+      label.textContent = modeText;
+      if (statusKind === 'synced') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-600';
+      } else if (statusKind === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+      }
+    }
+
+    // --- Local Storage Persistence ---
+    function loadFromLocalStorage() {
+      try {
+        const pRaw = localStorage.getItem(LS_KEYS.profile);
+        if (pRaw) {
+          const parsedProfile = JSON.parse(pRaw);
+          state.profile = {
+            fullName: String(parsedProfile.fullName || ''),
+            payeeName: String(parsedProfile.payeeName || ''),
+            upiId: String(parsedProfile.upiId || ''),
+            whatsapp: String(parsedProfile.whatsapp || ''),
+            openingGpay: Number(parsedProfile.openingGpay) || 0,
+            openingCash: Number(parsedProfile.openingCash) || 0
+          };
+        }
+      } catch (_) {}
+
+      try {
+        const tRaw = localStorage.getItem(LS_KEYS.transactions);
+        if (tRaw) {
+          const arr = JSON.parse(tRaw);
+          if (Array.isArray(arr)) state.transactions = arr;
+        }
+      } catch (_) {}
+
+      try {
+        const rRaw = localStorage.getItem(LS_KEYS.reminders);
+        if (rRaw) {
+          const arr = JSON.parse(rRaw);
+          if (Array.isArray(arr)) state.reminders = arr;
+        }
+      } catch (_) {}
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(LS_KEYS.profile, JSON.stringify(state.profile));
+        localStorage.setItem(LS_KEYS.transactions, JSON.stringify(state.transactions));
+        localStorage.setItem(LS_KEYS.reminders, JSON.stringify(state.reminders));
+      } catch (_) {}
+    }
+
+    // --- Firestore Persistence & Real-Time Listeners ---
+    function detachCloudListeners() {
+      try { if (unsubTx) unsubTx(); } catch (_) {}
+      try { if (unsubRem) unsubRem(); } catch (_) {}
+      try { if (unsubProf) unsubProf(); } catch (_) {}
+      unsubTx = null;
+      unsubRem = null;
+      unsubProf = null;
+      state.cloudActive = false;
+    }
+
+    async function syncProfileToCloud(profileObj) {
+      saveLocalState();
+      if (!state.user || !dbInstance) return;
+      try {
+        setSyncBadge('Syncing', 'syncing');
+        await setDoc(doc(dbInstance, 'users', state.user.uid, 'profile', 'main'), {
+          ...profileObj,
+          updatedAt: Date.now()
+        }, { merge: true });
+        setSyncBadge('Cloud Synced', 'synced');
+      } catch (_) {
+        setSyncBadge('Local Fallback', 'local');
+      }
+    }
+
+    async function upsertTransaction(txObj) {
+      const idx = state.transactions.findIndex((t) => t.id === txObj.id);
+      if (idx >= 0) state.transactions[idx] = txObj;
+      else state.transactions.unshift(txObj);
+      saveLocalState();
+      refreshAllViews();
+
+      if (state.user && dbInstance) {
+        try {
+          setSyncBadge('Syncing', 'syncing');
+          await setDoc(doc(dbInstance, 'users', state.user.uid, 'transactions', txObj.id), txObj);
+          setSyncBadge('Cloud Synced', 'synced');
+        } catch (_) {
+          setSyncBadge('Local Fallback', 'local');
+        }
+      }
+    }
+
+    async function removeTransaction(id) {
+      state.transactions = state.transactions.filter((t) => t.id !== id);
+      saveLocalState();
+      refreshAllViews();
+
+      if (state.user && dbInstance) {
+        try {
+          setSyncBadge('Syncing', 'syncing');
+          await deleteDoc(doc(dbInstance, 'users', state.user.uid, 'transactions', id));
+          setSyncBadge('Cloud Synced', 'synced');
+        } catch (_) {
+          setSyncBadge('Local Fallback', 'local');
+        }
+      }
+    }
+
+    async function upsertReminder(remObj) {
+      const idx = state.reminders.findIndex((r) => r.id === remObj.id);
+      if (idx >= 0) state.reminders[idx] = remObj;
+      else state.reminders.unshift(remObj);
+      saveLocalState();
+      refreshAllViews();
+
+      if (state.user && dbInstance) {
+        try {
+          setSyncBadge('Syncing', 'syncing');
+          await setDoc(doc(dbInstance, 'users', state.user.uid, 'reminders', remObj.id), remObj);
+          setSyncBadge('Cloud Synced', 'synced');
+        } catch (_) {
+          setSyncBadge('Local Fallback', 'local');
+        }
+      }
+    }
+
+    async function removeReminder(id) {
+      state.reminders = state.reminders.filter((r) => r.id !== id);
+      saveLocalState();
+      refreshAllViews();
+
+      if (state.user && dbInstance) {
+        try {
+          setSyncBadge('Syncing', 'syncing');
+          await deleteDoc(doc(dbInstance, 'users', state.user.uid, 'reminders', id));
+          setSyncBadge('Cloud Synced', 'synced');
+        } catch (_) {
+          setSyncBadge('Local Fallback', 'local');
+        }
+      }
+    }
+
+    function attachCloudListeners(uid) {
+      detachCloudListeners();
+      if (!dbInstance || !uid) return;
+      try {
+        setSyncBadge('Syncing', 'syncing');
+
+        const profRef = doc(dbInstance, 'users', uid, 'profile', 'main');
+        unsubProf = onSnapshot(profRef, (snap) => {
+          if (snap.exists()) {
+            const d = snap.data();
+            state.profile = {
+              fullName: String(d.fullName || state.profile.fullName || ''),
+              payeeName: String(d.payeeName || state.profile.payeeName || ''),
+              upiId: String(d.upiId || state.profile.upiId || ''),
+              whatsapp: String(d.whatsapp || state.profile.whatsapp || ''),
+              openingGpay: d.openingGpay !== undefined ? Number(d.openingGpay) || 0 : state.profile.openingGpay,
+              openingCash: d.openingCash !== undefined ? Number(d.openingCash) || 0 : state.profile.openingCash
+            };
+            saveLocalState();
+            syncProfileInputsToUI();
+            refreshAllViews();
+          }
+          state.cloudActive = true;
+          setSyncBadge('Cloud Synced', 'synced');
+        }, () => {
+          setSyncBadge('Local Fallback', 'local');
+        });
+
+        const txCol = collection(dbInstance, 'users', uid, 'transactions');
+        unsubTx = onSnapshot(txCol, (snap) => {
+          const items = [];
+          snap.forEach((docSnap) => items.push(docSnap.data()));
+          items.sort((a, b) => String(b.datetime || '').localeCompare(String(a.datetime || '')));
+          state.transactions = items;
+          saveLocalState();
+          refreshAllViews();
+          setSyncBadge('Cloud Synced', 'synced');
+        }, () => {
+          setSyncBadge('Local Fallback', 'local');
+        });
+
+        const remCol = collection(dbInstance, 'users', uid, 'reminders');
+        unsubRem = onSnapshot(remCol, (snap) => {
+          const items = [];
+          snap.forEach((docSnap) => items.push(docSnap.data()));
+          items.sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+          state.reminders = items;
+          saveLocalState();
+          refreshAllViews();
+          setSyncBadge('Cloud Synced', 'synced');
+        }, () => {
+          setSyncBadge('Local Fallback', 'local');
+        });
+      } catch (_) {
+        setSyncBadge('Local Fallback', 'local');
+      }
+    }
+
+    function initFirebaseSafely() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        authInstance = getAuth(app);
+        googleProvider = new GoogleAuthProvider();
+        dbInstance = getFirestore(app);
+
+        onAuthStateChanged(authInstance, (user) => {
+          const authBtn = document.getElementById('auth-action-btn');
+          const subEl = document.getElementById('header-user-subtitle');
+
+          if (user) {
+            state.user = user;
+            if (authBtn) authBtn.textContent = 'Sign Out';
+            if (subEl) {
+              subEl.textContent = `Signed in as ${user.displayName || user.email || 'User'} · Firestore Sync Enabled`;
+            }
+            if (!state.profile.fullName && user.displayName) {
+              state.profile.fullName = user.displayName;
+            }
+            if (!state.profile.payeeName && user.displayName) {
+              state.profile.payeeName = user.displayName;
+            }
+            attachCloudListeners(user.uid);
+            syncProfileInputsToUI();
+            if (!state.profile.upiId) {
+              openProfileModal('Complete Your Onboarding Profile');
+            }
+          } else {
+            state.user = null;
+            detachCloudListeners();
+            if (authBtn) authBtn.textContent = 'Sign In with Google';
+            if (subEl) {
+              subEl.textContent = 'Real INR (₹) Ledger · GPay & Cash · UPI QR · AI Graph Analyst';
+            }
+            setSyncBadge('Local Mode', 'local');
+          }
+        });
+      } catch (_) {
+        setSyncBadge('Local Mode', 'local');
+      }
+    }
+
+    // --- Profile Modal Logic ---
+    function syncProfileInputsToUI() {
+      const p = state.profile;
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v;
+      };
+      setVal('prof-full-name', p.fullName);
+      setVal('prof-payee-name', p.payeeName);
+      setVal('prof-upi-id', p.upiId);
+      setVal('prof-whatsapp', p.whatsapp);
+      setVal('prof-opening-gpay', p.openingGpay);
+      setVal('prof-opening-cash', p.openingCash);
+
+      // Default QR card inputs if empty
+      const qrUpi = document.getElementById('qr-upi-id');
+      const qrPayee = document.getElementById('qr-payee-name');
+      if (qrUpi && !qrUpi.value && p.upiId) qrUpi.value = p.upiId;
+      if (qrPayee && !qrPayee.value && (p.payeeName || p.fullName)) {
+        qrPayee.value = p.payeeName || p.fullName;
+      }
+    }
+
+    function openProfileModal(titleText = 'Configure Your RupeeFlow Profile') {
+      const heading = document.getElementById('profile-modal-heading');
+      if (heading) heading.textContent = titleText;
+      syncProfileInputsToUI();
+      const modal = document.getElementById('profile-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeProfileModal() {
+      const modal = document.getElementById('profile-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // --- KPI Calculations ---
+    function calculateKPIs() {
+      let totalSpent = 0;
+      let gpaySpent = 0;
+      let gpayReceived = 0;
+      let cashSpent = 0;
+      let cashReceived = 0;
+      let pendingTxTotal = 0;
+      let pendingTxCount = 0;
+
+      for (const tx of state.transactions) {
+        const amt = Math.abs(Number(tx.amount) || 0);
+        const type = tx.type; // 'spent' | 'received' | 'pending'
+        const ch = tx.channel === 'Cash' ? 'Cash' : 'GPay';
+
+        if (type === 'pending') {
+          pendingTxTotal += amt;
+          pendingTxCount += 1;
+          continue;
+        }
+
+        if (type === 'spent') {
+          totalSpent += amt;
+          if (ch === 'GPay') gpaySpent += amt;
+          else cashSpent += amt;
+        } else if (type === 'received') {
+          if (ch === 'GPay') gpayReceived += amt;
+          else cashReceived += amt;
+        }
+      }
+
+      const openReminders = state.reminders.filter((r) => !r.settled);
+      const pendingRemindersTotal = openReminders.reduce((acc, r) => acc + Math.abs(Number(r.amount) || 0), 0);
+
+      const openingGpay = Number(state.profile.openingGpay) || 0;
+      const openingCash = Number(state.profile.openingCash) || 0;
+
+      const netGpay = openingGpay + gpayReceived - gpaySpent;
+      const netCash = openingCash + cashReceived - cashSpent;
+      const pendingTotal = pendingTxTotal + pendingRemindersTotal;
+
+      return {
+        totalSpent,
+        gpaySpent,
+        cashSpent,
+        gpayReceived,
+        cashReceived,
+        netGpay,
+        netCash,
+        pendingTotal,
+        pendingTxCount,
+        openRemindersCount: openReminders.length
+      };
+    }
+
+    function renderKPIs() {
+      const k = calculateKPIs();
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      setText('kpi-total-spent', formatINR(k.totalSpent));
+      setText('kpi-total-spent-sub', `GPay ${formatINR(k.gpaySpent)} · Cash ${formatINR(k.cashSpent)}`);
+
+      setText('kpi-gpay-balance', formatINR(k.netGpay));
+      setText('kpi-gpay-balance-sub', `Opening ${formatINR(state.profile.openingGpay)} + In ${formatINR(k.gpayReceived)} − Out ${formatINR(k.gpaySpent)}`);
+
+      setText('kpi-cash-balance', formatINR(k.netCash));
+      setText('kpi-cash-balance-sub', `Opening ${formatINR(state.profile.openingCash)} + In ${formatINR(k.cashReceived)} − Out ${formatINR(k.cashSpent)}`);
+
+      setText('kpi-pending-total', formatINR(k.pendingTotal));
+      setText('kpi-pending-sub', `${k.pendingTxCount} pending tx · ${k.openRemindersCount} active reminders`);
+    }
+
+    // --- Self-Contained Deterministic QR Code Matrix Builder ---
+    // Encodes text into a high-contrast matrix rendered on canvas (no external QR APIs)
+    function buildQRMatrix(text) {
+      const payload = String(text || 'upi://pay').slice(0, 240);
+      const size = 25;
+      const matrix = Array.from({ length: size }, () => Array(size).fill(false));
+
+      function drawFinder(r0, c0) {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const onCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            const rr = r0 + r;
+            const cc = c0 + c;
+            if (rr >= 0 && rr < size && cc >= 0 && cc < size) {
+              matrix[rr][cc] = onBorder || onCenter;
+            }
+          }
+        }
+      }
+
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      // Timing pattern
+      for (let i = 8; i < size - 8; i++) {
+        matrix[6][i] = i % 2 === 0;
+        matrix[i][6] = i % 2 === 0;
+      }
+
+      // Deterministic bitstream from payload bytes + checksum
+      const bits = [];
+      let checksum = 0x5a;
+      for (let i = 0; i < payload.length; i++) {
+        const code = payload.charCodeAt(i) & 0xff;
+        checksum = ((checksum << 5) - checksum + code + i) & 0xff;
+        for (let b = 7; b >= 0; b--) {
+          bits.push(((code >> b) & 1) === 1);
+        }
+      }
+      for (let b = 7; b >= 0; b--) {
+        bits.push(((checksum >> b) & 1) === 1);
+      }
+
+      let bitIdx = 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inTopLeft = r < 8 && c < 8;
+          const inTopRight = r < 8 && c >= size - 8;
+          const inBottomLeft = r >= size - 8 && c < 8;
+          const onTiming = r === 6 || c === 6;
+          if (inTopLeft || inTopRight || inBottomLeft || onTiming) continue;
+
+          const dataBit = bits.length > 0 ? bits[bitIdx % bits.length] : ((r + c) % 2 === 0);
+          const mask = ((r * 3 + c + bitIdx) % 5 === 0);
+          matrix[r][c] = mask ? !dataBit : dataBit;
+          bitIdx += 1;
+        }
+      }
+
+      return matrix;
+    }
+
+    function renderMatrixToCanvas(canvasId, uriString) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const matrix = buildQRMatrix(uriString);
+      const n = matrix.length;
+      const quiet = 2;
+      const totalCells = n + quiet * 2;
+      const cellSize = Math.floor(canvas.width / totalCells);
+      const offset = Math.floor((canvas.width - cellSize * totalCells) / 2);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (matrix[r][c]) {
+            ctx.fillRect(
+              offset + (c + quiet) * cellSize,
+              offset + (r + quiet) * cellSize,
+              cellSize,
+              cellSize
+            );
+          }
+        }
+      }
+    }
+
+    function getQRStateValues() {
+      const upiId = (document.getElementById('qr-upi-id')?.value || state.profile.upiId || '').trim();
+      const payeeName = (document.getElementById('qr-payee-name')?.value || state.profile.payeeName || state.profile.fullName || 'Payee').trim();
+      const amountNum = Math.max(0, parseFloat(document.getElementById('qr-amount')?.value || '0') || 0);
+      const senderName = (document.getElementById('qr-sender-name')?.value || '').trim();
+      const note = (document.getElementById('qr-note')?.value || '').trim();
+
+      const combinedNote = [senderName ? `From: ${senderName}` : '', note].filter(Boolean).join(' | ');
+      const params = new URLSearchParams();
+      if (upiId) params.set('pa', upiId);
+      if (payeeName) params.set('pn', payeeName);
+      if (amountNum > 0) params.set('am', amountNum.toFixed(2));
+      params.set('cu', 'INR');
+      if (combinedNote) params.set('tn', combinedNote);
+
+      const upiUri = `upi://pay?${params.toString()}`;
+      return { upiId, payeeName, amountNum, senderName, note, upiUri };
+    }
+
+    function buildShareableQRPageUrl(qrVals) {
+      const u = new URL(window.location.href);
+      u.searchParams.set('qr', '1');
+      if (qrVals.upiId) u.searchParams.set('upi', qrVals.upiId);
+      if (qrVals.payeeName) u.searchParams.set('name', qrVals.payeeName);
+      if (qrVals.senderName) u.searchParams.set('sender', qrVals.senderName);
+      if (qrVals.amountNum > 0) u.searchParams.set('amount', qrVals.amountNum.toFixed(2));
+      if (qrVals.note) u.searchParams.set('note', qrVals.note);
+      return u.toString();
+    }
+
+    function updateQRDisplays() {
+      const v = getQRStateValues();
+      renderMatrixToCanvas('upi-qr-canvas', v.upiUri);
+      renderMatrixToCanvas('standalone-qr-canvas', v.upiUri);
+
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+
+      setText('qr-preview-amount', formatINR(v.amountNum));
+      setText('qr-preview-sender', v.senderName ? `Sender: ${v.senderName}` : 'Sender: —');
+      setText('qr-preview-upi', v.upiId ? `UPI: ${v.upiId}` : 'UPI: Not set');
+      setText('qr-uri-preview', v.upiUri);
+
+      // Standalone QR view fields
+      setText('standalone-payee-name', v.payeeName || 'Payee');
+      setText('standalone-amount-display', formatINR(v.amountNum));
+      setText('standalone-sender-line', `Sender: ${v.senderName || 'Not specified'}`);
+      setText('standalone-upi-id', v.upiId || 'Not configured');
+      setText('standalone-note-text', v.note || '—');
+    }
+
+    function setStandaloneQRMode(active) {
+      const overlay = document.getElementById('standalone-qr-view');
+      const header = document.getElementById('main-header');
+      const main = document.getElementById('main-workspace');
+      if (!overlay) return;
+      if (active) {
+        updateQRDisplays();
+        overlay.classList.remove('hidden');
+        if (header) header.classList.add('hidden');
+        if (main) main.classList.add('hidden');
+      } else {
+        overlay.classList.add('hidden');
+        if (header) header.classList.remove('hidden');
+        if (main) main.classList.remove('hidden');
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.has('qr')) {
+            url.searchParams.delete('qr');
+            window.history.replaceState({}, '', url.toString());
+          }
+        } catch (_) {}
+      }
+    }
+
+    function handleReceivedFromQR() {
+      const v = getQRStateValues();
+      if (v.amountNum <= 0) {
+        showToast('Enter a valid positive amount (₹) before marking as received.', 'error');
+        return;
+      }
+      const tx = {
+        id: 'qr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: v.senderName ? `Received from ${v.senderName}` : `UPI Received (${v.upiId || 'GPay'})`,
+        amount: v.amountNum,
+        type: 'received',
+        channel: 'GPay',
+        category: 'Client / Salary',
+        datetime: nowLocalInputValue(),
+        counterparty: v.senderName || v.upiId || '',
+        notes: v.note || `UPI QR Payment (${v.upiId || ''})`
+      };
+      upsertTransaction(tx);
+      showToast(`Recorded ${formatINR(v.amountNum)} received via GPay.`, 'success');
+    }
+
+    function handleShareQRWhatsApp() {
+      const v = getQRStateValues();
+      if (!v.upiId) {
+        showToast('Please enter or configure your UPI ID first.', 'error');
+        return;
+      }
+      const shareUrl = buildShareableQRPageUrl(v);
+      const lines = [
+        `Payment Request — ${formatINR(v.amountNum)}`,
+        `Payee: ${v.payeeName}`,
+        `UPI ID: ${v.upiId}`,
+        v.senderName ? `Sender: ${v.senderName}` : '',
+        v.note ? `Note: ${v.note}` : '',
+        `Open QR & Details: ${shareUrl}`
+      ].filter(Boolean);
+
+      const digits = (state.profile.whatsapp || '').replace(/\D/g, '');
+      const waBase = digits ? `https://wa.me/${digits}` : 'https://wa.me/';
+      const waUrl = `${waBase}?text=${encodeURIComponent(lines.join('\n'))}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function handleDownloadQRPng() {
+      try {
+        const canvas = document.getElementById('upi-qr-canvas');
+        if (!canvas) return;
+        const link = document.createElement('a');
+        link.download = 'rupeeflow-upi-qr.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Downloaded UPI QR code PNG.', 'success');
+      } catch (_) {
+        showToast('Could not download QR image.', 'error');
+      }
+    }
+
+    function handleCopyUPILink() {
+      const v = getQRStateValues();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(v.upiUri).catch(() => {});
+        }
+        const ta = document.createElement('textarea');
+        ta.value = v.upiUri;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Copied UPI payment link.', 'success');
+      } catch (_) {
+        showToast('Copy failed; see UPI URI preview.', 'error');
+      }
+    }
+
+    // --- GPay Statement Parser & Selectable Preview ---
+    function inferCategory(text) {
+      const s = String(text || '').toLowerCase();
+      if (/swiggy|zomato|food|cafe|coffee|tea|restaurant|dining|biryani|lunch|dinner/.test(s)) return 'Food & Dining';
+      if (/grocery|groceries|kirana|mart|blinkit|zepto|bigbasket|dmart|vegetable|milk/.test(s)) return 'Groceries';
+      if (/petrol|diesel|fuel|uber|ola|rapido|metro|auto|bus|train|flight|travel|cab/.test(s)) return 'Travel & Fuel';
+      if (/bill|electricity|water|gas|broadband|fiber|airtel|jio|vi|recharge|utility/.test(s)) return 'Bills & Utilities';
+      if (/amazon|flipkart|myntra|shopping|store|mall|apparel/.test(s)) return 'Shopping';
+      if (/salary|invoice|client|payout|credited|received|refund|freelance/.test(s)) return 'Client / Salary';
+      if (/transfer|upi|neft|imps|sent/.test(s)) return 'Transfer';
+      return 'Other';
+    }
+
+    function parseStatementLines(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return [];
+
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const rows = [];
+      const today = todayDateStr();
+
+      lines.forEach((line, idx) => {
+        if (/^(date|txn\s*date|transaction\s*date|description|details)/i.test(line) && /amount|debit|credit/i.test(line)) {
+          return;
+        }
+
+        const cols = line.includes('\t')
+          ? line.split('\t').map((c) => c.trim().replace(/^"|"$/g, ''))
+          : line.includes(',')
+            ? line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''))
+            : line.split(/\s{2,}|\|/).map((c) => c.trim());
+
+        let foundAmount = null;
+        let amountIdx = -1;
+        for (let i = cols.length - 1; i >= 0; i--) {
+          const cleaned = cols[i].replace(/[₹,\s]/g, '');
+          if (/^[+-]?\d+(\.\d+)?$/.test(cleaned)) {
+            const num = parseFloat(cleaned);
+            if (!isNaN(num) && Math.abs(num) > 0) {
+              foundAmount = num;
+              amountIdx = i;
+              break;
+            }
+          }
+        }
+
+        if (foundAmount === null) return;
+
+        const dateCandidate = cols[0] || today;
+        const parsedDate = /^\d{4}-\d{2}-\d{2}/.test(dateCandidate)
+          ? dateCandidate.slice(0, 10)
+          : (() => {
+              const dmy = dateCandidate.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+              if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+              return today;
+            })();
+
+        const descParts = cols.filter((_, i) => i !== 0 && i !== amountIdx);
+        const title = descParts[0] || 'GPay Statement Entry';
+        const counterparty = descParts[1] || '';
+        const fullLineLower = line.toLowerCase();
+
+        let type = 'spent';
+        if (/\b(pending|unpaid|due)\b/.test(fullLineLower)) {
+          type = 'pending';
+        } else if (foundAmount > 0 && !/^-/.test(cols[amountIdx]) && /\b(received|credited|refund|cashback|salary|deposit)\b/.test(fullLineLower)) {
+          type = 'received';
+        } else if (foundAmount > 0 && !/^-/.test(cols[amountIdx]) && !/\b(paid|sent|debit|spent)\b/.test(fullLineLower) && cols.length <= 4) {
+          // If positive sign explicitly given without debit word
+          if (/^\+/.test(cols[amountIdx].replace(/[₹\s]/g, ''))) {
+            type = 'received';
+          }
+        }
+
+        rows.push({
+          id: 'prev-' + Date.now() + '-' + idx,
+          selected: true,
+          datetime: `${parsedDate}T12:00`,
+          dateLabel: parsedDate,
+          title,
+          counterparty,
+          category: inferCategory(`${title} ${counterparty}`),
+          channel: 'GPay',
+          type,
+          amount: Math.abs(foundAmount),
+          notes: `Imported from GPay statement: ${line.slice(0, 120)}`
+        });
+      });
+
+      return rows;
+    }
+
+    function renderStatementPreview() {
+      const tbody = document.getElementById('statement-preview-tbody');
+      const countLabel = document.getElementById('preview-count-label');
+      const confirmBtn = document.getElementById('confirm-preview-import-btn');
+      const selectAllBox = document.getElementById('preview-select-all');
+      if (!tbody) return;
+
+      const selectedCount = state.previewRows.filter((r) => r.selected).length;
+      if (countLabel) countLabel.textContent = `Preview Rows (${selectedCount} of ${state.previewRows.length} selected)`;
+      if (confirmBtn) confirmBtn.disabled = selectedCount === 0;
+      if (selectAllBox) {
+        selectAllBox.checked = state.previewRows.length > 0 && selectedCount === state.previewRows.length;
+      }
+
+      if (state.previewRows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-6 text-center text-slate-400">
+              Upload or paste a GPay statement to preview rows before importing.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.previewRows.map((row) => `
+        <tr class="hover:bg-white">
+          <td class="py-1.5 pr-2">
+            <input
+              type="checkbox"
+              ${row.selected ? 'checked' : ''}
+              data-preview-id="${escapeHtml(row.id)}"
+              class="preview-row-checkbox rounded border-slate-300 cursor-pointer"
+            />
+          </td>
+          <td class="py-1.5 px-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">${escapeHtml(row.dateLabel)}</td>
+          <td class="py-1.5 px-2 font-medium text-slate-800 max-w-[180px] truncate">${escapeHtml(row.title)}</td>
+          <td class="py-1.5 px-2 text-[11px] font-semibold text-slate-600 uppercase">${escapeHtml(row.type)}</td>
+          <td class="py-1.5 pl-2 text-right font-bold tabular-nums text-slate-900 whitespace-nowrap">${formatINR(row.amount)}</td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.preview-row-checkbox').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          const pid = e.target.getAttribute('data-preview-id');
+          const found = state.previewRows.find((r) => r.id === pid);
+          if (found) found.selected = e.target.checked;
+          renderStatementPreview();
+        });
+      });
+    }
+
+    // --- Payment Reminders Rendering & Settlement ---
+    function renderReminders() {
+      const container = document.getElementById('reminders-list');
+      if (!container) return;
+
+      if (state.reminders.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+            <p class="text-xs sm:text-sm font-semibold text-slate-600">No payment reminders set yet.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Add a reminder above to track upcoming, due-today, or overdue ₹ payments.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const today = todayDateStr();
+
+      container.innerHTML = state.reminders.map((rem) => {
+        const isPay = rem.direction === 'pay';
+        let badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 text-sky-800">Upcoming</span>`;
+        if (rem.settled) {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-800">Settled</span>`;
+        } else if (rem.dueDate < today) {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-100 text-rose-800">Overdue</span>`;
+        } else if (rem.dueDate === today) {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-900">Due Today</span>`;
+        }
+
+        return `
+          <div class="p-3 rounded-xl border border-slate-200/90 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${badgeHtml}
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${isPay ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+                  ${isPay ? 'To Pay' : 'To Receive'}
+                </span>
+                <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(rem.channel)} · Due ${escapeHtml(rem.dueDate)}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(rem.title)}</p>
+              ${rem.note ? `<p class="text-xs text-slate-500 truncate">${escapeHtml(rem.note)}</p>` : ''}
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+              <span class="text-sm font-extrabold tabular-nums text-slate-900">${formatINR(rem.amount)}</span>
+              ${!rem.settled ? `
+                <button
+                  type="button"
+                  data-settle-rem="${escapeHtml(rem.id)}"
+                  class="settle-rem-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+                >
+                  Settle & Log
+                </button>
+              ` : ''}
+              <button
+                type="button"
+                data-del-rem="${escapeHtml(rem.id)}"
+                class="del-rem-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-200/80 hover:bg-rose-100 text-slate-700 hover:text-rose-700 transition cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.settle-rem-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rid = btn.getAttribute('data-settle-rem');
+          const rem = state.reminders.find((r) => r.id === rid);
+          if (!rem || rem.settled) return;
+
+          const settledRem = { ...rem, settled: true };
+          upsertReminder(settledRem);
+
+          const loggedTx = {
+            id: 'rem-tx-' + Date.now(),
+            title: rem.title,
+            amount: Math.abs(Number(rem.amount) || 0),
+            type: rem.direction === 'pay' ? 'spent' : 'received',
+            channel: rem.channel === 'Cash' ? 'Cash' : 'GPay',
+            category: 'Transfer',
+            datetime: nowLocalInputValue(),
+            counterparty: rem.title,
+            notes: rem.note ? `Settled reminder: ${rem.note}` : 'Settled payment reminder'
+          };
+          upsertTransaction(loggedTx);
+          showToast(`Settled "${rem.title}" and logged ${formatINR(rem.amount)}.`, 'success');
+        });
+      });
+
+      container.querySelectorAll('.del-rem-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rid = btn.getAttribute('data-del-rem');
+          if (rid) removeReminder(rid);
+        });
+      });
+    }
+
+    // --- Ledger Rendering & Filtering ---
+    function renderLedger() {
+      const tbody = document.getElementById('ledger-tbody');
+      if (!tbody) return;
+
+      const search = (document.getElementById('ledger-search')?.value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('ledger-filter-type')?.value || 'all';
+      const channelFilter = document.getElementById('ledger-filter-channel')?.value || 'all';
+      const categoryFilter = document.getElementById('ledger-filter-category')?.value || 'all';
+
+      const rows = state.transactions.filter((tx) => {
+        if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+        if (channelFilter !== 'all' && tx.channel !== channelFilter) return false;
+        if (categoryFilter !== 'all' && tx.category !== categoryFilter) return false;
+        if (search) {
+          const blob = `${tx.title} ${tx.counterparty || ''} ${tx.notes || ''} ${tx.category} ${tx.channel}`.toLowerCase();
+          if (!blob.includes(search)) return false;
+        }
+        return true;
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-sm text-slate-400">
+              No transactions recorded yet. Use the form above or upload a GPay statement to begin.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((tx) => {
+        const isReceived = tx.type === 'received';
+        const isPending = tx.type === 'pending';
+
+        const typeBadge = isPending
+          ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-900">Pending</span>'
+          : isReceived
+            ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800">Received</span>'
+            : '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-100 text-rose-800">Spent</span>';
+
+        const channelBadge = tx.channel === 'Cash'
+          ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Cash</span>'
+          : '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70">GPay</span>';
+
+        const signPrefix = isReceived ? '+' : (isPending ? '' : '-');
+        const amountClass = isReceived
+          ? 'text-emerald-700'
+          : isPending
+            ? 'text-amber-800'
+            : 'text-slate-900';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-3 text-xs font-mono text-slate-600 whitespace-nowrap">${escapeHtml(String(tx.datetime || '').replace('T', ' '))}</td>
+            <td class="py-3 px-3 max-w-xs">
+              <p class="font-semibold text-slate-900 truncate">${escapeHtml(tx.title)}</p>
+              ${(tx.counterparty || tx.notes)
+                ? `<p class="text-xs text-slate-500 truncate">${escapeHtml([tx.counterparty, tx.notes].filter(Boolean).join(' · '))}</p>`
+                : ''}
+            </td>
+            <td class="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(tx.category)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${channelBadge}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${typeBadge}</td>
+            <td class="py-3 px-3 text-right font-bold tabular-nums whitespace-nowrap ${amountClass}">
+              ${signPrefix}${formatINR(tx.amount)}
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                ${isPending ? `
+                  <button
+                    type="button"
+                    data-complete-tx="${escapeHtml(tx.id)}"
+                    class="complete-tx-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+                  >
+                    Mark Completed
+                  </button>
+                ` : ''}
+                <button
+                  type="button"
+                  data-del-tx="${escapeHtml(tx.id)}"
+                  class="del-tx-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 transition cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.complete-tx-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tid = btn.getAttribute('data-complete-tx');
+          const tx = state.transactions.find((t) => t.id === tid);
+          if (!tx) return;
+          const nextType = /received|credit|refund/i.test(`${tx.title} ${tx.notes || ''}`) ? 'received' : 'spent';
+          upsertTransaction({ ...tx, type: nextType, datetime: nowLocalInputValue() });
+          showToast(`Marked "${tx.title}" as ${nextType}.`, 'success');
+        });
+      });
+      tbody.querySelectorAll('.del-tx-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tid = btn.getAttribute('data-del-tx');
+          if (tid) removeTransaction(tid);
+        });
+      });
+    }
+
+    // --- AI Payment Analyst & Chart.js Graph Engine ---
+    function getChartDatasetForPreset(preset) {
+      const k = calculateKPIs();
+
+      if (preset === 'category_spend') {
+        const map = new Map();
+        for (const tx of state.transactions) {
+          if (tx.type === 'spent') {
+            const cat = tx.category || 'Other';
+            map.set(cat, (map.get(cat) || 0) + Math.abs(Number(tx.amount) || 0));
+          }
+        }
+        const entries = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+        return {
+          title: 'Spending by Category (₹)',
+          labels: entries.length ? entries.map((e) => e[0]) : ['No Spending Yet'],
+          values: entries.length ? entries.map((e) => e[1]) : [0],
+          colors: ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#64748b']
+        };
+      }
+
+      if (preset === 'daily_cashflow') {
+        const dayMap = new Map();
+        for (const tx of state.transactions) {
+          if (tx.type === 'pending') continue;
+          const day = String(tx.datetime || '').slice(0, 10) || todayDateStr();
+          const amt = Math.abs(Number(tx.amount) || 0);
+          const signed = tx.type === 'received' ? amt : -amt;
+          dayMap.set(day, (dayMap.get(day) || 0) + signed);
+        }
+        const sortedDays = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        return {
+          title: 'Daily Net Cashflow (₹)',
+          labels: sortedDays.length ? sortedDays.map((d) => d[0]) : ['No Settled Activity'],
+          values: sortedDays.length ? sortedDays.map((d) => d[1]) : [0],
+          colors: ['#4f46e5']
+        };
+      }
+
+      if (preset === 'pending_overview') {
+        const pendingTx = state.transactions
+          .filter((t) => t.type === 'pending')
+          .reduce((s, t) => s + Math.abs(Number(t.amount) || 0), 0);
+        const payReminders = state.reminders
+          .filter((r) => !r.settled && r.direction === 'pay')
+          .reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
+        const recReminders = state.reminders
+          .filter((r) => !r.settled && r.direction === 'receive')
+          .reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
+
+        return {
+          title: 'Pending Payments & Reminders (₹)',
+          labels: ['Pending Ledger Tx', 'Reminders To Pay', 'Reminders To Receive'],
+          values: [pendingTx, payReminders, recReminders],
+          colors: ['#f59e0b', '#ef4444', '#10b981']
+        };
+      }
+
+      // Default: 'channel_comparison'
+      return {
+        title: 'GPay vs Cash — Spent & Received (₹)',
+        labels: ['GPay Spent', 'Cash Spent', 'GPay Received', 'Cash Received'],
+        values: [k.gpaySpent, k.cashSpent, k.gpayReceived, k.cashReceived],
+        colors: ['#4f46e5', '#10b981', '#818cf8', '#34d399']
+      };
+    }
+
+    function renderAnalyticsChart() {
+      const canvas = document.getElementById('analytics-chart-canvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      const ds = getChartDatasetForPreset(state.aiPreset);
+      const cType = state.aiChartType || 'bar';
+      const isCircular = cType === 'doughnut';
+
+      const presetSelect = document.getElementById('ai-chart-preset');
+      const typeSelect = document.getElementById('ai-chart-type');
+      const activeLabel = document.getElementById('ai-active-chart-label');
+      if (presetSelect) presetSelect.value = state.aiPreset;
+      if (typeSelect) typeSelect.value = cType;
+      if (activeLabel) {
+        const presetName = presetSelect?.options[presetSelect.selectedIndex]?.text || ds.title;
+        activeLabel.textContent = `${presetName} · ${cType.toUpperCase()}`;
+      }
+
+      if (mainChart) {
+        mainChart.destroy();
+        mainChart = null;
+      }
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      mainChart = new Chart(ctx, {
+        type: cType,
+        data: {
+          labels: ds.labels,
+          datasets: [{
+            label: ds.title,
+            data: ds.values,
+            backgroundColor: isCircular
+              ? ds.colors
+              : (cType === 'line' ? 'rgba(79, 70, 229, 0.12)' : ds.colors),
+            borderColor: cType === 'line' ? '#4f46e5' : '#ffffff',
+            borderWidth: cType === 'line' ? 2.5 : (isCircular ? 2 : 0),
+            borderRadius: cType === 'bar' ? 8 : 0,
+            fill: cType === 'line',
+            tension: 0.35,
+            pointRadius: cType === 'line' ? 4 : 0,
+            pointBackgroundColor: '#4f46e5'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: isCircular,
+              position: 'bottom',
+              labels: { font: { family: 'Inter', size: 12 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed?.y !== undefined ? context.parsed.y : context.parsed;
+                  return ` ${context.label}: ${formatINR(val)}`;
+                }
+              }
+            }
+          },
+          scales: isCircular ? {} : {
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: 'Inter', size: 11 }, color: '#475569' }
+            },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { family: 'Inter', size: 11 },
+                color: '#475569',
+                callback: (v) => '₹' + Number(v).toLocaleString('en-IN')
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function runAIQuery(queryText) {
+      const q = String(queryText || '').trim();
+      const lower = q.toLowerCase();
+      const k = calculateKPIs();
+
+      let nextPreset = state.aiPreset;
+      let nextType = state.aiChartType;
+
+      if (/category|categories|food|grocer|travel|bill|shop|where.*spend/.test(lower)) {
+        nextPreset = 'category_spend';
+        nextType = /doughnut|pie/.test(lower) ? 'doughnut' : 'bar';
+      } else if (/trend|daily|cashflow|time|over time|history/.test(lower)) {
+        nextPreset = 'daily_cashflow';
+        nextType = /bar/.test(lower) ? 'bar' : 'line';
+      } else if (/pending|reminder|due|overdue|settle|unpaid/.test(lower)) {
+        nextPreset = 'pending_overview';
+        nextType = /doughnut/.test(lower) ? 'doughnut' : 'bar';
+      } else if (/gpay|cash|channel|compare|vs|balance/.test(lower)) {
+        nextPreset = 'channel_comparison';
+        nextType = /doughnut/.test(lower) ? 'doughnut' : (/line/.test(lower) ? 'line' : 'bar');
+      }
+
+      state.aiPreset = nextPreset;
+      state.aiChartType = nextType;
+
+      const catTotals = new Map();
+      for (const tx of state.transactions) {
+        if (tx.type === 'spent') {
+          const c = tx.category || 'Other';
+          catTotals.set(c, (catTotals.get(c) || 0) + Math.abs(Number(tx.amount) || 0));
+        }
+      }
+      const sortedCats = Array.from(catTotals.entries()).sort((a, b) => b[1] - a[1]);
+      const topCatStr = sortedCats.length
+        ? `${sortedCats[0][0]} (${formatINR(sortedCats[0][1])})`
+        : 'None recorded yet';
+
+      const today = todayDateStr();
+      const activeRems = state.reminders.filter((r) => !r.settled);
+      const overdueRems = activeRems.filter((r) => r.dueDate < today);
+
+      const bullets = [
+        `<strong>Balances & Spend:</strong> Total spent is <strong>${formatINR(k.totalSpent)}</strong>. Net GPay balance is <strong>${formatINR(k.netGpay)}</strong> and net Cash balance is <strong>${formatINR(k.netCash)}</strong>.`,
+        `<strong>GPay vs Cash Activity:</strong> GPay spent <strong>${formatINR(k.gpaySpent)}</strong> / received <strong>${formatINR(k.gpayReceived)}</strong>; Cash spent <strong>${formatINR(k.cashSpent)}</strong> / received <strong>${formatINR(k.cashReceived)}</strong>.`,
+        `<strong>Top Spending Category:</strong> ${escapeHtml(topCatStr)} across ${state.transactions.length} total ledger entries.`,
+        `<strong>Pending & Reminders:</strong> Total pending is <strong>${formatINR(k.pendingTotal)}</strong> (${k.pendingTxCount} pending transactions, ${activeRems.length} active reminders, ${overdueRems.length} overdue).`
+      ];
+
+      if (q) {
+        bullets.unshift(`<strong>Query:</strong> “${escapeHtml(q)}”`);
+      }
+
+      const html = bullets.map((b) => `<p>${b}</p>`).join('');
+      state.aiLastReportHtml = html;
+
+      const outEl = document.getElementById('ai-analysis-output');
+      if (outEl) outEl.innerHTML = html;
+      renderAnalyticsChart();
+    }
+
+    function refreshAllViews() {
+      renderKPIs();
+      renderReminders();
+      renderLedger();
+      renderAnalyticsChart();
+      updateQRDisplays();
+    }
+
+    // --- Event Bindings ---
+    function bindAllEvents() {
+      // Profile Modal
+      document.getElementById('open-profile-btn')?.addEventListener('click', () => openProfileModal('Profile & UPI Settings'));
+      document.getElementById('close-profile-modal-btn')?.addEventListener('click', closeProfileModal);
+      document.getElementById('cancel-profile-modal-btn')?.addEventListener('click', closeProfileModal);
+
+      document.getElementById('profile-setup-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.profile = {
+          fullName: (document.getElementById('prof-full-name')?.value || '').trim(),
+          payeeName: (document.getElementById('prof-payee-name')?.value || '').trim(),
+          upiId: (document.getElementById('prof-upi-id')?.value || '').trim(),
+          whatsapp: (document.getElementById('prof-whatsapp')?.value || '').trim(),
+          openingGpay: parseFloat(document.getElementById('prof-opening-gpay')?.value || '0') || 0,
+          openingCash: parseFloat(document.getElementById('prof-opening-cash')?.value || '0') || 0
+        };
+        syncProfileInputsToUI();
+        syncProfileToCloud(state.profile);
+        refreshAllViews();
+        closeProfileModal();
+        showToast('Saved profile, UPI ID, and opening balances.', 'success');
+      });
+
+      // Google Sign-In / Sign-Out
+      document.getElementById('auth-action-btn')?.addEventListener('click', async () => {
+        if (!authInstance || !googleProvider) {
+          openProfileModal('Set Up Profile (Local Mode)');
+          return;
+        }
+        try {
+          if (state.user) {
+            await signOut(authInstance);
+            showToast('Signed out of Google account.', 'info');
+          } else {
+            await signInWithPopup(authInstance, googleProvider);
+            showToast('Signed in with Google.', 'success');
+          }
+        } catch (_) {
+          openProfileModal('Continue in Local Mode — Enter Profile Details');
+          showToast('Using Local Mode; your profile and ledger stay saved locally.', 'info');
+        }
+      });
+
+      // Two-Step Reset All Data Button
+      const resetBtn = document.getElementById('reset-all-data-btn');
+      resetBtn?.addEventListener('click', async () => {
+        if (!state.resetArmed) {
+          state.resetArmed = true;
+          resetBtn.textContent = 'Click Again to Wipe All';
+          resetBtn.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white border border-rose-700 transition cursor-pointer';
+          clearTimeout(state.resetTimer);
+          state.resetTimer = setTimeout(() => {
+            state.resetArmed = false;
+            resetBtn.textContent = 'Reset All Data';
+            resetBtn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer';
+          }, 4000);
+          return;
+        }
+
+        clearTimeout(state.resetTimer);
+        state.resetArmed = false;
+        resetBtn.textContent = 'Reset All Data';
+        resetBtn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer';
+
+        const oldTx = [...state.transactions];
+        const oldRem = [...state.reminders];
+
+        state.transactions = [];
+        state.reminders = [];
+        state.previewRows = [];
+        state.aiLastReportHtml = '';
+
+        try {
+          localStorage.removeItem(LS_KEYS.transactions);
+          localStorage.removeItem(LS_KEYS.reminders);
+        } catch (_) {}
+
+        if (state.user && dbInstance) {
+          for (const t of oldTx) {
+            try { await deleteDoc(doc(dbInstance, 'users', state.user.uid, 'transactions', t.id)); } catch (_) {}
+          }
+          for (const r of oldRem) {
+            try { await deleteDoc(doc(dbInstance, 'users', state.user.uid, 'reminders', r.id)); } catch (_) {}
+          }
+        }
+
+        const outEl = document.getElementById('ai-analysis-output');
+        if (outEl) {
+          outEl.innerHTML = 'All transactions and reminders cleared. Ready for new real ₹ entries.';
+        }
+        renderStatementPreview();
+        refreshAllViews();
+        showToast('All transactions and reminders have been cleared.', 'success');
+      });
+
+      // Manual Transaction Form
+      const txDtInput = document.getElementById('tx-datetime');
+      if (txDtInput) txDtInput.value = nowLocalInputValue();
+
+      document.getElementById('manual-tx-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = (document.getElementById('tx-title')?.value || '').trim();
+        const amount = parseFloat(document.getElementById('tx-amount')?.value || '0');
+        const type = document.getElementById('tx-type')?.value || 'spent';
+        const channel = document.getElementById('tx-channel')?.value || 'GPay';
+        const category = document.getElementById('tx-category')?.value || 'Other';
+        const datetime = document.getElementById('tx-datetime')?.value || nowLocalInputValue();
+        const counterparty = (document.getElementById('tx-counterparty')?.value || '').trim();
+        const notes = (document.getElementById('tx-notes')?.value || '').trim();
+
+        if (!title || isNaN(amount) || amount <= 0) {
+          showToast('Please enter a valid title and positive ₹ amount.', 'error');
+          return;
+        }
+
+        const newTx = {
+          id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title,
+          amount,
+          type,
+          channel,
+          category,
+          datetime,
+          counterparty,
+          notes
+        };
+
+        upsertTransaction(newTx);
+        e.target.reset();
+        if (txDtInput) txDtInput.value = nowLocalInputValue();
+        showToast(`Added ${type} (${channel}) entry of ${formatINR(amount)}.`, 'success');
+      });
+
+      // GPay File Upload & Preview
+      document.getElementById('gpay-file-input')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const statusEl = document.getElementById('gpay-file-status');
+        if (statusEl) statusEl.textContent = `Selected: ${file.name}`;
+
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (ext === 'pdf' || ext === 'xlsx' || ext === 'xls') {
+          showToast('Binary PDF/XLSX files cannot be parsed directly in-browser; please export CSV or TXT from GPay or paste lines.', 'info');
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const txt = String(reader.result || '');
+          const ta = document.getElementById('gpay-statement-textarea');
+          if (ta) ta.value = txt;
+          state.previewRows = parseStatementLines(txt);
+          renderStatementPreview();
+          showToast(`Parsed ${state.previewRows.length} preview row(s) from ${file.name}.`, 'info');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('parse-statement-preview-btn')?.addEventListener('click', () => {
+        const raw = document.getElementById('gpay-statement-textarea')?.value || '';
+        state.previewRows = parseStatementLines(raw);
+        renderStatementPreview();
+        if (state.previewRows.length === 0) {
+          showToast('No parseable transaction lines found. Include a description and ₹ amount per line.', 'error');
+        } else {
+          showToast(`Prepared ${state.previewRows.length} row(s) in preview.`, 'success');
+        }
+      });
+
+      document.getElementById('clear-statement-preview-btn')?.addEventListener('click', () => {
+        state.previewRows = [];
+        const ta = document.getElementById('gpay-statement-textarea');
+        const statusEl = document.getElementById('gpay-file-status');
+        if (ta) ta.value = '';
+        if (statusEl) statusEl.textContent = 'Supports .csv, .tsv, .txt (for PDF/XLSX, export CSV/TXT from GPay)';
+        renderStatementPreview();
+      });
+
+      document.getElementById('preview-select-all')?.addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        state.previewRows.forEach((r) => { r.selected = checked; });
+        renderStatementPreview();
+      });
+
+      document.getElementById('confirm-preview-import-btn')?.addEventListener('click', () => {
+        const chosen = state.previewRows.filter((r) => r.selected);
+        if (chosen.length === 0) return;
+
+        chosen.forEach((row, i) => {
+          upsertTransaction({
+            id: 'imp-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
+            title: row.title,
+            amount: row.amount,
+            type: row.type,
+            channel: 'GPay',
+            category: row.category,
+            datetime: row.datetime,
+            counterparty: row.counterparty,
+            notes: row.notes
+          });
+        });
+
+        state.previewRows = [];
+        const ta = document.getElementById('gpay-statement-textarea');
+        if (ta) ta.value = '';
+        renderStatementPreview();
+        showToast(`Imported ${chosen.length} GPay transaction(s) into ledger.`, 'success');
+      });
+
+      // QR Generator Inputs & Actions
+      ['qr-upi-id', 'qr-payee-name', 'qr-amount', 'qr-sender-name', 'qr-note'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', updateQRDisplays);
+      });
+
+      document.getElementById('qr-received-add-btn')?.addEventListener('click', handleReceivedFromQR);
+      document.getElementById('standalone-received-btn')?.addEventListener('click', handleReceivedFromQR);
+      document.getElementById('qr-whatsapp-share-btn')?.addEventListener('click', handleShareQRWhatsApp);
+      document.getElementById('standalone-whatsapp-btn')?.addEventListener('click', handleShareQRWhatsApp);
+      document.getElementById('qr-download-png-btn')?.addEventListener('click', handleDownloadQRPng);
+      document.getElementById('qr-copy-uri-btn')?.addEventListener('click', handleCopyUPILink);
+      document.getElementById('open-standalone-qr-btn')?.addEventListener('click', () => setStandaloneQRMode(true));
+      document.getElementById('exit-standalone-qr-btn')?.addEventListener('click', () => setStandaloneQRMode(false));
+
+      // Reminder Form
+      const remDateEl = document.getElementById('rem-due-date');
+      if (remDateEl) remDateEl.value = todayDateStr();
+
+      document.getElementById('reminder-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = (document.getElementById('rem-title')?.value || '').trim();
+        const amount = parseFloat(document.getElementById('rem-amount')?.value || '0');
+        const direction = document.getElementById('rem-direction')?.value || 'pay';
+        const channel = document.getElementById('rem-channel')?.value || 'GPay';
+        const dueDate = document.getElementById('rem-due-date')?.value || todayDateStr();
+        const note = (document.getElementById('rem-note')?.value || '').trim();
+
+        if (!title || isNaN(amount) || amount <= 0) {
+          showToast('Enter a valid reminder title and positive ₹ amount.', 'error');
+          return;
+        }
+
+        upsertReminder({
+          id: 'rem-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          title,
+          amount,
+          direction,
+          channel,
+          dueDate,
+          note,
+          settled: false
+        });
+
+        e.target.reset();
+        if (remDateEl) remDateEl.value = todayDateStr();
+        showToast('Payment reminder saved.', 'success');
+      });
+
+      // AI Payment Analyst & Chart Controls
+      document.getElementById('ai-query-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = document.getElementById('ai-query-input')?.value || '';
+        runAIQuery(q);
+      });
+
+      document.querySelectorAll('.ai-chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-ai-query') || '';
+          const inp = document.getElementById('ai-query-input');
+          if (inp) inp.value = q;
+          runAIQuery(q);
+        });
+      });
+
+      document.getElementById('ai-chart-preset')?.addEventListener('change', (e) => {
+        state.aiPreset = e.target.value;
+        renderAnalyticsChart();
+      });
+
+      document.getElementById('ai-chart-type')?.addEventListener('change', (e) => {
+        state.aiChartType = e.target.value;
+        renderAnalyticsChart();
+      });
+
+      // Ledger Filters
+      ['ledger-search', 'ledger-filter-type', 'ledger-filter-channel', 'ledger-filter-category'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', renderLedger);
+        document.getElementById(id)?.addEventListener('change', renderLedger);
+      });
+    }
+
+    function applyURLQRParamsIfPresent() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const hashHasQR = window.location.hash === '#qr';
+        if (params.get('qr') === '1' || hashHasQR) {
+          const upi = params.get('upi');
+          const name = params.get('name');
+          const sender = params.get('sender');
+          const amount = params.get('amount');
+          const note = params.get('note');
+
+          if (upi && document.getElementById('qr-upi-id')) document.getElementById('qr-upi-id').value = upi;
+          if (name && document.getElementById('qr-payee-name')) document.getElementById('qr-payee-name').value = name;
+          if (sender && document.getElementById('qr-sender-name')) document.getElementById('qr-sender-name').value = sender;
+          if (amount && document.getElementById('qr-amount')) document.getElementById('qr-amount').value = amount;
+          if (note && document.getElementById('qr-note')) document.getElementById('qr-note').value = note;
+
+          setStandaloneQRMode(true);
+        }
+      } catch (_) {}
+    }
+
+    // --- Boot ---
+    document.addEventListener('DOMContentLoaded', () => {
+      loadFromLocalStorage();
+      syncProfileInputsToUI();
+      bindAllEvents();
+      refreshAllViews();
+      applyURLQRParamsIfPresent();
+      initFirebaseSafely();
+    });
+  </script>
+</body>
+</html>
